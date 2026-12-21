@@ -1,0 +1,16 @@
+server.port=8080
+
+pg.url=jdbc:postgresql://localhost:5432/ragdb
+pg.user=postgres
+pg.password=ragpass
+
+openai.baseUrl=https://api.openai.com/v1
+openai.apiKey=sk-xxxxxxxxxxxxxxxx
+embedding.model=text-embedding-3-small
+embedding.dimensions=1536
+chat.model=gpt-4o-mini
+
+rag.chunkSize=500
+rag.chunkOverlap=50
+rag.topK=5
+rag.similarityThreshold=0.7
