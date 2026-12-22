@@ -20,12 +20,12 @@ public class Main {
         ObjectMapper mapper = new ObjectMapper();
 
         VectorRepository repository = new VectorRepository(
-                config.pgUrl(), config.pgUser(), config.pgPassword());
+                config.pgUrl(), config.pgUser(), config.pgPassword(), config.embeddingDimensions());
         repository.initSchema();
 
         EmbeddingClient embeddingClient = new EmbeddingClient(
-                mapper, config.openaiBaseUrl(), config.openaiApiKey(),
-                config.embeddingModel(), config.embeddingDimensions());
+                mapper, config.embeddingBaseUrl(), config.embeddingApiKey(),
+                config.embeddingModel(), config.embeddingDimensions(), config.embeddingApiStyle());
         ChatClient chatClient = new ChatClient(
                 mapper, config.openaiBaseUrl(), config.openaiApiKey(), config.chatModel());
 

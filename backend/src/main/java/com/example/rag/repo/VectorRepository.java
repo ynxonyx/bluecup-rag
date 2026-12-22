@@ -17,11 +17,13 @@ public class VectorRepository {
     private final String url;
     private final String user;
     private final String password;
+    private final int dimensions;
 
-    public VectorRepository(String url, String user, String password) {
+    public VectorRepository(String url, String user, String password, int dimensions) {
         this.url = url;
         this.user = user;
         this.password = password;
+        this.dimensions = dimensions;
     }
 
     private Connection connect() throws SQLException {
@@ -29,21 +31,40 @@ public class VectorRepository {
     }
 
     public void initSchema() throws SQLException {
-        String[] statements = {
-                "CREATE EXTENSION IF NOT EXISTS vector",
-                "CREATE TABLE IF NOT EXISTS chunks (" +
-                        "id BIGSERIAL PRIMARY KEY, " +
-                        "source TEXT NOT NULL, " +
-                        "chunk_index INT NOT NULL, " +
-                        "content TEXT NOT NULL, " +
-                        "embedding vector(1536) NOT NULL, " +
-                        "created_at TIMESTAMPTZ NOT NULL DEFAULT now())",
-                "CREATE INDEX IF NOT EXISTS idx_chunks_source ON chunks(source)"
-        };
         try (Connection conn = connect(); Statement stmt = conn.createStatement()) {
-            for (String sql : statements) {
-                stmt.execute(sql);
+            stmt.execute("CREATE EXTENSION IF NOT EXISTS vector");
+            reconcileEmbeddingDimension(conn);
+            stmt.execute("CREATE TABLE IF NOT EXISTS chunks (" +
+                    "id BIGSERIAL PRIMARY KEY, " +
+                    "source TEXT NOT NULL, " +
+                    "chunk_index INT NOT NULL, " +
+                    "content TEXT NOT NULL, " +
+                    "embedding vector(" + dimensions + ") NOT NULL, " +
+                    "created_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_chunks_source ON chunks(source)");
+        }
+    }
+
+    private void reconcileEmbeddingDimension(Connection conn) throws SQLException {
+        String existingDim = null;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT a.atttypmod FROM pg_attribute a JOIN pg_class c ON a.attrelid = c.oid " +
+                        "WHERE c.relname = 'chunks' AND a.attname = 'embedding' AND a.attnum > 0 AND NOT a.attisdropped");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                existingDim = rs.getString(1);
             }
+        }
+        if (existingDim == null || existingDim.equals(String.valueOf(dimensions))) {
+            return;
+        }
+        try (Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery("SELECT count(*) FROM chunks")) {
+            rs.next();
+            if (rs.getLong(1) > 0) {
+                throw new IllegalStateException("chunks.embedding dimension is " + existingDim
+                        + ", but embedding.dimensions=" + dimensions + "; table is not empty, migrate manually");
+            }
+            stmt.execute("DROP TABLE chunks");
         }
     }
 

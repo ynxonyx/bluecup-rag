@@ -21,13 +21,16 @@ public class EmbeddingClient {
     private final String apiKey;
     private final String model;
     private final int dimensions;
+    private final String apiStyle;
 
-    public EmbeddingClient(ObjectMapper mapper, String baseUrl, String apiKey, String model, int dimensions) {
+    public EmbeddingClient(ObjectMapper mapper, String baseUrl, String apiKey, String model,
+                           int dimensions, String apiStyle) {
         this.mapper = mapper;
         this.baseUrl = baseUrl;
         this.apiKey = apiKey;
         this.model = model;
         this.dimensions = dimensions;
+        this.apiStyle = apiStyle;
         this.httpClient = new OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
@@ -36,11 +39,20 @@ public class EmbeddingClient {
     }
 
     public float[] embed(String text) throws IOException {
+        boolean arkMultimodal = "ark-multimodal".equalsIgnoreCase(apiStyle);
         ObjectNode body = mapper.createObjectNode();
         body.put("model", model);
-        body.put("input", text);
+        if (arkMultimodal) {
+            ObjectNode input = body.putArray("input").addObject();
+            input.put("type", "text");
+            input.put("text", text);
+            body.put("dimensions", dimensions);
+        } else {
+            body.put("input", text);
+        }
+        String path = arkMultimodal ? "/embeddings/multimodal" : "/embeddings";
         Request request = new Request.Builder()
-                .url(baseUrl + "/embeddings")
+                .url(baseUrl + path)
                 .header("Authorization", "Bearer " + apiKey)
                 .post(RequestBody.create(mapper.writeValueAsString(body), JSON))
                 .build();
@@ -50,9 +62,12 @@ public class EmbeddingClient {
             if (!response.isSuccessful()) {
                 throw new IOException("Embedding API error " + response.code() + ": " + responseBody);
             }
-            JsonNode embeddingNode = mapper.readTree(responseBody).path("data").path(0).path("embedding");
+            JsonNode dataNode = mapper.readTree(responseBody).path("data");
+            JsonNode embeddingNode = arkMultimodal
+                    ? dataNode.path("embedding")
+                    : dataNode.path(0).path("embedding");
             if (!embeddingNode.isArray()) {
-                throw new IOException("Embedding API response missing data[0].embedding: " + responseBody);
+                throw new IOException("Embedding API response missing embedding: " + responseBody);
             }
             float[] vector = new float[embeddingNode.size()];
             for (int i = 0; i < vector.length; i++) {

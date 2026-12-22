@@ -6,8 +6,13 @@ pg.password=ragpass
 
 openai.baseUrl=https://api.openai.com/v1
 openai.apiKey=sk-xxxxxxxxxxxxxxxx
-embedding.model=text-embedding-3-small
-embedding.dimensions=1536
+# embedding.baseUrl / embedding.apiKey 可选，留空则复用 openai.baseUrl / openai.apiKey
+embedding.baseUrl=https://api.siliconflow.cn/v1
+embedding.apiKey=sk-xxxxxxxxxxxxxxxx
+embedding.model=BAAI/bge-m3
+embedding.dimensions=1024
+# embedding.apiStyle: openai（默认，POST /embeddings）或 ark-multimodal（火山方舟多模态向量，POST /embeddings/multimodal）
+embedding.apiStyle=openai
 chat.model=gpt-4o-mini
 
 rag.chunkSize=500
