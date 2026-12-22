@@ -1,4 +1,4 @@
-# Mini RAG
+# 小蓝杯 RAG（BlueCup RAG）
 
 一个可在本地跑通的最小 RAG（Retrieval-Augmented Generation）项目：上传文本 → 切分 → 向量化 → 写入 pgvector → 提问检索 → 拼接 Prompt → 调用对话模型 → 返回答案和来源片段。
 
@@ -9,10 +9,14 @@
 - 文本内容上传：支持 `.txt` / `.md` 文本，按 `chunkSize=500`、`overlap=50` 做字符窗口切分
 - 向量化与存储：调用 OpenAI 兼容的 Embedding 接口，写入 PostgreSQL `chunks` 表（pgvector）
 - 相似度检索：余弦距离 `<=>`，默认 `topK=5`、相似度阈值 `0.7`
-- 检索增强问答：调用 OpenAI 兼容的 Chat 接口（`stream=true`），后端解析 SSE 并累积完整答案
+- 检索增强问答：调用 OpenAI 兼容的 Chat 接口（`stream=true`），后端解析 SSE 并通过 SSE 流式推送给前端，前端以打字机效果逐字输出
 - 来源追溯：返回答案同时附带命中的原文片段及相似度
-- 无命中兜底：未检索到相关资料时直接返回「根据现有资料无法回答」，不调用模型编造
+- 普通交流兜底：未检索到相关知识库片段时，交由模型依据自身能力回答，`sources` 为空；命中资料时优先依据资料，并可结合通用知识补充
 - 跨域支持：后端已处理 CORS 预检，前端可直接访问
+- 前后台分离：后台管理页（`#/admin`）负责上传文件与查看已向量化文件记录；前台对话页（`#/chat`）负责提问与查看会话
+- 对话记忆：会话与消息保存在 PostgreSQL 的 `conversations` / `messages` 表，左侧展示历史会话，可切换、删除；同一会话提问时会带上最近 10 条历史消息
+- 文件记录：已向量化文件保存在 `documents` 表，同名文件重新上传会覆盖原有向量片段
+- 文件管理：后台支持编辑已向量化文件的文件名与内容（保存后重新切分并向量化），也支持删除文件及其向量片段
 
 ## 技术栈
 
@@ -36,7 +40,7 @@ question -> Embedding API 向量化 -> pgvector 余弦相似度检索（topK + �
 ## 项目结构
 
 ```text
-mini-rag/
+bluecup-rag/
 ├── README.md
 ├── .gitignore
 ├── backend/
@@ -47,8 +51,9 @@ mini-rag/
 │       ├── Config.java             # 读取 config.properties
 │       ├── HttpUtil.java           # JSON 响应、CORS、请求体读取
 │       ├── api/
-│       │   ├── DocumentHandler.java  # POST /api/v1/documents
-│       │   └── QueryHandler.java     # POST /api/v1/query
+│       │   ├── DocumentHandler.java     # GET/POST /api/v1/documents
+│       │   ├── ConversationHandler.java # 会话列表、消息、删除
+│       │   └── QueryHandler.java        # POST /api/v1/query（保存对话）
 │       ├── service/
 │       │   ├── IngestService.java    # 切分 + 向量化 + 入库
 │       │   ├── EmbeddingClient.java  # Embedding API 调用
@@ -56,7 +61,9 @@ mini-rag/
 │       │   ├── RetrievalService.java # 问题向量化 + 相似度检索
 │       │   └── RagService.java       # 检索 + Prompt 拼接 + 生成
 │       ├── repo/
-│       │   └── VectorRepository.java # 建表、写入、向量检索 SQL
+│       │   ├── VectorRepository.java       # chunks 表、写入、向量检索 SQL
+│       │   ├── DocumentRepository.java     # documents 表（已向量化文件记录）
+│       │   └── ConversationRepository.java # conversations / messages 表
 │       └── util/
 │           ├── TextSplitter.java
 │           └── VectorUtils.java
@@ -66,9 +73,16 @@ mini-rag/
     ├── index.html
     └── src/
         ├── main.jsx
-        ├── App.jsx                 # 上传区块 + 提问区块
+        ├── App.jsx                 # 按 hash 切换前台对话 / 后台管理
         ├── api.js                  # 后端接口封装
-        └── styles.css
+        ├── utils.js                # 时间格式化
+        ├── styles.css              # 瑞幸蓝主色设计系统与响应式样式
+        └── components/
+            ├── AdminPage.jsx       # 后台：文件上传与已向量化文件记录
+            ├── ChatPage.jsx        # 前台：会话与消息状态管理
+            ├── ConversationSidebar.jsx # 左侧历史对话列表
+            ├── Chat.jsx            # 欢迎页、消息流、参考来源与输入框
+            └── Icons.jsx           # 内联 SVG 图标与咖啡杯 Logo
 ```
 
 ## 快速开始
@@ -151,7 +165,7 @@ rag.similarityThreshold=0.7
 ```bash
 cd backend
 mvn clean package
-java -jar target/rag-backend-1.0.0.jar
+java -jar target/bluecup-rag-backend-1.0.0.jar
 ```
 
 启动成功后日志会输出：
@@ -168,7 +182,7 @@ npm install
 npm run dev
 ```
 
-浏览器打开 `http://localhost:5173`：选择 `.txt` / `.md` 文件上传并查看切分块数，输入问题查看答案与来源片段。
+浏览器打开 `http://localhost:5173`，默认进入前台对话页：左侧是历史对话记录，右侧提问并查看答案与参考来源。点击左下角「后台管理 · 知识库文件」（或访问 `http://localhost:5173/#/admin`）进入后台，上传 `.txt` / `.md` 文件并查看已向量化文件记录。
 
 ## 接口说明
 
@@ -197,20 +211,46 @@ npm run dev
 
 `filename`、`content` 必填且非空，非法参数返回 400 与 `{"error": "..."}`。
 
+### 查询已向量化文件
+
+`GET /api/v1/documents`
+
+响应 200：
+
+```json
+{
+  "documents": [
+    {
+      "id": 1,
+      "filename": "demo.md",
+      "chunksCount": 1,
+      "createdAt": "2026-12-22T08:00:00Z"
+    }
+  ]
+}
+```
+
+### 查看、编辑与删除已向量化文件
+
+- `GET /api/v1/documents/{id}`：获取文件详情（包含 `filename`、`content`、`chunksCount`、`createdAt`）
+- `PUT /api/v1/documents/{id}`：请求体 `{"filename": "new.md", "content": "新的内容"}`，保存后重新切分、向量化并更新记录；重名返回 400
+- `DELETE /api/v1/documents/{id}`：删除文件记录及其在 `chunks` 表中的全部向量片段
+
 ### 提问
 
 `POST /api/v1/query`
 
-请求：
+请求（`conversationId` 可选，不传会新建会话）：
 
 ```json
-{ "question": "RAG 最小实现包括哪四步？" }
+{ "question": "RAG 最小实现包括哪四步？", "conversationId": 1 }
 ```
 
 响应 200：
 
 ```json
 {
+  "conversationId": 1,
   "question": "RAG 最小实现包括哪四步？",
   "answer": "包括文档切分、向量化、检索和生成四步。",
   "sources": [
@@ -224,18 +264,37 @@ npm run dev
 }
 ```
 
-无检索命中时：
+无检索命中时（普通交流，由模型依据自身知识回答）：
 
 ```json
-{ "question": "...", "answer": "根据现有资料无法回答", "sources": [] }
+{ "conversationId": 1, "question": "你好", "answer": "你好！有什么可以帮你？", "sources": [] }
 ```
+
+每次提问都会把用户问题与助手回答保存到 `messages` 表；同一会话继续提问时会带上最近 10 条历史消息作为上下文。
+
+请求体传入 `"stream": true` 时，接口以 `text/event-stream` 返回 SSE 事件：
+
+```text
+data: {"type":"meta","conversationId":1}
+data: {"type":"delta","content":"包括"}
+data: {"type":"delta","content":"文档切分"}
+data: {"type":"done","conversationId":1,"question":"...","answer":"...","sources":[...]}
+```
+
+流式过程中若发生错误会返回 `{"type":"error","error":"..."}`。
+
+### 会话记录
+
+- `GET /api/v1/conversations`：会话列表，按最近更新时间倒序，返回 `{"conversations": [...]}`
+- `GET /api/v1/conversations/{id}/messages`：某个会话的全部消息，返回 `{"conversationId": 1, "messages": [...]}`
+- `DELETE /api/v1/conversations/{id}`：删除会话及其消息
 
 ### CORS
 
-两个接口均支持 `OPTIONS` 预检（返回 204），并返回：
+所有接口均支持 `OPTIONS` 预检（返回 204），并返回：
 
 - `Access-Control-Allow-Origin: *`
-- `Access-Control-Allow-Methods: POST, OPTIONS`
+- `Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS`
 - `Access-Control-Allow-Headers: Content-Type`
 
 ## 验证示例

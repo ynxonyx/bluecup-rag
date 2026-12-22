@@ -1,7 +1,10 @@
 package com.example.rag;
 
+import com.example.rag.api.ConversationHandler;
 import com.example.rag.api.DocumentHandler;
 import com.example.rag.api.QueryHandler;
+import com.example.rag.repo.ConversationRepository;
+import com.example.rag.repo.DocumentRepository;
 import com.example.rag.repo.VectorRepository;
 import com.example.rag.service.ChatClient;
 import com.example.rag.service.EmbeddingClient;
@@ -22,6 +25,12 @@ public class Main {
         VectorRepository repository = new VectorRepository(
                 config.pgUrl(), config.pgUser(), config.pgPassword(), config.embeddingDimensions());
         repository.initSchema();
+        DocumentRepository documentRepository = new DocumentRepository(
+                config.pgUrl(), config.pgUser(), config.pgPassword());
+        documentRepository.initSchema();
+        ConversationRepository conversationRepository = new ConversationRepository(
+                config.pgUrl(), config.pgUser(), config.pgPassword(), mapper);
+        conversationRepository.initSchema();
 
         EmbeddingClient embeddingClient = new EmbeddingClient(
                 mapper, config.embeddingBaseUrl(), config.embeddingApiKey(),
@@ -30,15 +39,19 @@ public class Main {
                 mapper, config.openaiBaseUrl(), config.openaiApiKey(), config.chatModel());
 
         IngestService ingestService = new IngestService(
-                embeddingClient, repository, config.chunkSize(), config.chunkOverlap());
+                embeddingClient, repository, documentRepository, config.chunkSize(), config.chunkOverlap());
         RetrievalService retrievalService = new RetrievalService(
                 embeddingClient, repository, config.topK(), config.similarityThreshold());
         RagService ragService = new RagService(retrievalService, chatClient);
         HttpUtil httpUtil = new HttpUtil(mapper);
 
         HttpServer server = HttpServer.create(new InetSocketAddress(config.serverPort()), 0);
-        server.createContext("/api/v1/documents", new DocumentHandler(httpUtil, mapper, ingestService));
-        server.createContext("/api/v1/query", new QueryHandler(httpUtil, mapper, ragService));
+        server.createContext("/api/v1/documents",
+                new DocumentHandler(httpUtil, mapper, ingestService, documentRepository));
+        server.createContext("/api/v1/conversations",
+                new ConversationHandler(httpUtil, conversationRepository));
+        server.createContext("/api/v1/query",
+                new QueryHandler(httpUtil, mapper, ragService, conversationRepository));
         server.setExecutor(Executors.newFixedThreadPool(8));
         server.start();
 

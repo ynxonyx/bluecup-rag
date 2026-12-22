@@ -68,14 +68,30 @@ public class VectorRepository {
         }
     }
 
-    public void insert(String source, int chunkIndex, String content, float[] embedding) throws SQLException {
-        String sql = "INSERT INTO chunks(source, chunk_index, content, embedding) VALUES (?, ?, ?, ?::vector)";
-        try (Connection conn = connect(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, source);
-            ps.setInt(2, chunkIndex);
-            ps.setString(3, content);
-            ps.setString(4, VectorUtils.toVectorLiteral(embedding));
-            ps.executeUpdate();
+    public void replaceSource(String source, List<String> chunks, List<float[]> embeddings) throws SQLException {
+        String insertSql = "INSERT INTO chunks(source, chunk_index, content, embedding) VALUES (?, ?, ?, ?::vector)";
+        try (Connection conn = connect()) {
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement del = conn.prepareStatement("DELETE FROM chunks WHERE source = ?")) {
+                    del.setString(1, source);
+                    del.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
+                    for (int i = 0; i < chunks.size(); i++) {
+                        ps.setString(1, source);
+                        ps.setInt(2, i);
+                        ps.setString(3, chunks.get(i));
+                        ps.setString(4, VectorUtils.toVectorLiteral(embeddings.get(i)));
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+                conn.commit();
+            } catch (SQLException | RuntimeException e) {
+                conn.rollback();
+                throw e;
+            }
         }
     }
 

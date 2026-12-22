@@ -18,7 +18,7 @@ public class HttpUtil {
 
     public void addCorsHeaders(HttpExchange exchange) {
         exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
-        exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "POST, OPTIONS");
+        exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
         exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
     }
 
@@ -46,5 +46,13 @@ public class HttpUtil {
 
     public void sendError(HttpExchange exchange, int status, String message) throws IOException {
         sendJson(exchange, status, Map.of("error", message == null ? "unknown error" : message));
+    }
+
+    public void startSse(HttpExchange exchange) throws IOException {
+        addCorsHeaders(exchange);
+        exchange.getResponseHeaders().set("Content-Type", "text/event-stream; charset=utf-8");
+        exchange.getResponseHeaders().set("Cache-Control", "no-cache");
+        exchange.getResponseHeaders().set("Connection", "keep-alive");
+        exchange.sendResponseHeaders(200, 0);
     }
 }

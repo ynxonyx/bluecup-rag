@@ -5,9 +5,10 @@
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>com.example</groupId>
-  <artifactId>rag-backend</artifactId>
+  <artifactId>bluecup-rag-backend</artifactId>
   <version>1.0.0</version>
   <packaging>jar</packaging>
+  <name>BlueCup RAG</name>
 
   <properties>
     <maven.compiler.source>17</maven.compiler.source>
@@ -34,7 +35,7 @@
   </dependencies>
 
   <build>
-    <finalName>rag-backend-1.0.0</finalName>
+    <finalName>bluecup-rag-backend-1.0.0</finalName>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

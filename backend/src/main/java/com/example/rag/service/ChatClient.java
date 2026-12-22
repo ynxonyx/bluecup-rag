@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 public class ChatClient {
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
@@ -38,6 +39,10 @@ public class ChatClient {
     }
 
     public String chat(String prompt) throws IOException {
+        return chatStream(prompt, delta -> {});
+    }
+
+    public String chatStream(String prompt, Consumer<String> onDelta) throws IOException {
         ObjectNode body = mapper.createObjectNode();
         body.put("model", model);
         body.put("stream", true);
@@ -70,7 +75,10 @@ public class ChatClient {
                     if ("[DONE]".equals(data)) break;
                     JsonNode node = mapper.readTree(data);
                     String delta = node.path("choices").path(0).path("delta").path("content").asText("");
-                    if (!delta.isEmpty()) answer.append(delta);
+                    if (!delta.isEmpty()) {
+                        answer.append(delta);
+                        onDelta.accept(delta);
+                    }
                 }
             }
             return answer.toString();
