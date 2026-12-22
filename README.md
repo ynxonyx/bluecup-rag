@@ -29,7 +29,7 @@
 - 作为课程设计、毕设、内部 Demo 或业务项目的起点进行二次开发
 - 希望代码结构简单、每层职责清晰、容易读懂和改造
 
-**暂未覆盖（二开时按需补充）：**
+**暂未覆盖：**
 
 - 仅支持 `.txt` / `.md`，未解析 PDF / Word / HTML
 - 无用户鉴权、多租户、权限控制
@@ -172,34 +172,6 @@ npm run dev
 
 - 默认进入前台对话页：左侧是历史对话记录，右侧提问并查看流式回答与参考来源
 - 点击左下角「后台管理 · 知识库文件」（或访问 `http://localhost:5173/#/admin`）进入后台，上传文件、查看/编辑/删除已向量化文件
-
-## 二开指南
-
-项目按「接口层 → 服务层 → 数据层」拆分，想改哪一层直接定位对应文件即可。
-
-### 常见改动入口
-
-| 想改什么 | 从哪里改 |
-| --- | --- |
-| 换对话模型 / Embedding 模型 | `backend/config.properties`；新增服务商可在 `ChatClient` / `EmbeddingClient` 中扩展 |
-| 调整切分策略 | `util/TextSplitter.java`，当前为字符窗口切分，可替换为按段落、标题、Markdown 结构切分 |
-| 调整检索参数 | `config.properties` 中 `rag.topK`、`rag.similarityThreshold` |
-| 增加检索策略（混合检索、重排、元数据过滤） | `service/RetrievalService.java` 与 `repo/VectorRepository.java` |
-| 调整 Prompt 与历史记忆 | `service/RagService.java`（Prompt 模板）、`api/QueryHandler.java`（`HISTORY_LIMIT` 历史条数） |
-| 支持 PDF / Word 等文件 | 后台 `AdminPage.jsx` 选择文件 + `api/DocumentHandler.java` 接收内容，可引入 PDFBox / POI 在摄入前解析文本 |
-| 文件记录与向量片段管理 | `repo/DocumentRepository.java`、`repo/VectorRepository.java` |
-| 会话存储与记忆 | `repo/ConversationRepository.java`、`api/ConversationHandler.java` |
-| 换前端 UI / 加登录鉴权 | `frontend/src/components/`、`frontend/src/api.js`、`frontend/src/App.jsx` |
-| 新增后端接口 | 参考 `api/DocumentHandler.java` 新增 Handler，并在 `Main.java` 注册路由 |
-
-### 扩展建议
-
-- **更换模型服务**：`ChatClient` 与 `EmbeddingClient` 互相独立，均只依赖 OpenAI 兼容协议；特殊协议在 Client 内按 `apiStyle` 分支即可
-- **更换向量库**：所有向量 SQL 集中在 `VectorRepository`，替换为其他向量数据库时保持 `SearchResult` 返回结构不变
-- **数据量变大**：可在 `VectorRepository.initSchema()` 中补充 pgvector HNSW 索引，并评估维度与内存
-- **生产化补齐**：鉴权、多租户、限流、对象存储、异步摄入队列、日志监控、Docker 编排等
-- **修改表结构**：当前建表语句分散在各 Repository 的 `initSchema()` 中，改字段时同步调整即可
-- **修改向量维度**：必须同时调整 `embedding.dimensions` 与模型输出维度；`chunks` 表非空时需手动迁移
 
 ## 项目结构
 
