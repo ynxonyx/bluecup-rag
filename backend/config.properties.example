@@ -18,4 +18,4 @@ chat.model=gpt-4o-mini
 rag.chunkSize=500
 rag.chunkOverlap=50
 rag.topK=5
-rag.similarityThreshold=0.7
+rag.similarityThreshold=0.25

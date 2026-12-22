@@ -6,6 +6,20 @@
 
 后端使用 Java 17 + JDK 内置 `HttpServer`，不依赖 Spring Boot / Spring AI / LangChain4j / ORM；前端使用 Vite + React 18 + 原生 `fetch`。
 
+## 界面预览
+
+### 前台对话
+
+![前台对话：基于知识库检索作答并展示参考来源](docs/screenshots/chat.png)
+
+前台对话页采用左右分栏布局：左侧沉淀历史会话，右侧以流式输出呈现回答。提问时会先检索知识库中的相关片段，回答下方标注命中的参考来源与片段数量，底部实时显示当前已收录的向量片段总数。
+
+### 后台管理
+
+![后台管理：上传文档并管理已向量化文件](docs/screenshots/admin.png)
+
+后台管理页集中维护知识库文件：拖拽或选择 `.txt` / `.md` 文件即可完成切分、向量化与入库；下方列表展示每份文件的片段数、向量化时间与状态，并支持编辑内容后重新向量化，或删除文件及其对应的向量片段。
+
 ## 项目定位
 
 **适合：**
@@ -27,7 +41,7 @@
 
 - 文本上传：支持 `.txt` / `.md`，按 `chunkSize=500`、`overlap=50` 做字符窗口切分
 - 向量化与存储：调用 OpenAI 兼容 Embedding 接口，写入 PostgreSQL `chunks` 表（pgvector）
-- 相似度检索：余弦距离 `<=>`，默认 `topK=5`、相似度阈值 `0.7`
+- 相似度检索：余弦距离 `<=>`，默认 `topK=5`、相似度阈值 `0.25`
 - 检索增强问答：调用 OpenAI 兼容 Chat 接口，后端以 SSE 流式推送给前端，前端打字机式逐字输出
 - 来源追溯：回答附带命中的原文片段及相似度
 - 普通交流兜底：未命中知识库时由模型依据自身知识回答，`sources` 为空；命中资料时优先依据资料
@@ -114,7 +128,7 @@ embedding.apiStyle=openai
 rag.chunkSize=500
 rag.chunkOverlap=50
 rag.topK=5
-rag.similarityThreshold=0.7
+rag.similarityThreshold=0.25
 ```
 
 | 配置项 | 说明 |
@@ -193,6 +207,8 @@ npm run dev
 bluecup-rag/
 ├── README.md
 ├── .gitignore
+├── docs/
+│   └── screenshots/            # README 界面截图（前台对话 / 后台管理）
 ├── backend/
 │   ├── pom.xml
 │   ├── config.properties.example   # 配置模板（config.properties 含密钥，不提交）
